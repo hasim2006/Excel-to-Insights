@@ -35,7 +35,7 @@ An autonomous enterprise Business Intelligence (BI) and AI analytics engine that
 
 ---
 
-## ️ Tech Stack
+## Tech Stack
 
 - **Frontend**: React 19, TypeScript, Vite
 - **Styling**: Tailwind CSS, Glassmorphism & Cyber Dark UI

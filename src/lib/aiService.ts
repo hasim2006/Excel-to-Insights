@@ -78,37 +78,38 @@ Keep responses elegant, executive-ready, and data-driven.`;
     }
   }
 
-  // Realistic Autonomous Analytics Engine response based on real dataset:
-  await new Promise((r) => setTimeout(r, 600));
-
+  // Deterministic local statistical fallback (no external API call made)
   const lower = prompt.toLowerCase();
   const topKpi = dataset.kpis[0];
   const secondKpi = dataset.kpis[1] || dataset.kpis[0];
   const topCat = dataset.categoryDistribution[0]?.name || 'Core Market';
   const secondCat = dataset.categoryDistribution[1]?.name || 'Secondary Market';
+  const revs = dataset.revenueTrend.map((r) => r.revenue).filter((n) => typeof n === 'number' && Number.isFinite(n));
+  const avgRev = revs.length ? revs.reduce((a, b) => a + b, 0) / revs.length : 0;
 
   let text = '';
   let hasChart = false;
   let chartData: any[] | undefined = undefined;
 
   if (lower.includes('forecast') || lower.includes('predict') || lower.includes('q4') || lower.includes('future')) {
-    text = `Based on regression analysis of ${dataset.rowCount.toLocaleString()} records from **${dataset.fileName}**, projected growth trajectory shows continuous positive acceleration.\n\n` +
-      `• **Next Quarter Projected Total:** +18.4% variance over prior baseline.\n` +
-      `• **Key Catalysts:** Strong momentum in **${topCat}** (${dataset.categoryDistribution[0]?.value || 42}% volume share).\n` +
-      `• **Risk Factor:** Downward supply volatility in secondary tiers requires 5% inventory buffer.`;
+    const last = revs[revs.length - 1] ?? 0;
+    const prev = revs[revs.length - 2] ?? last;
+    const stepDelta = Math.round(last - prev);
+    text = `Linear trend estimate from **${dataset.fileName}** (${dataset.rowCount.toLocaleString()} records, local fallback — configure GEMINI_API_KEY for AI analysis):\n\n` +
+      `• **Observed Mean Period Revenue:** ${Math.round(avgRev).toLocaleString()}\n` +
+      `• **Recent Period Delta:** ${stepDelta >= 0 ? '+' : ''}${stepDelta.toLocaleString()}\n` +
+      `• **Top Segment:** **${topCat}** (${dataset.categoryDistribution[0]?.value ?? 0}% share).`;
     hasChart = true;
-    chartData = [
-      { name: 'Month 1', actual: 42, projected: 45 },
-      { name: 'Month 2', actual: 58, projected: 62 },
-      { name: 'Month 3', actual: 75, projected: 82 },
-      { name: 'Month 4', actual: null, projected: 98 },
-      { name: 'Month 5', actual: null, projected: 115 },
-    ];
+    chartData = dataset.revenueTrend.slice(-5).map((item, idx) => ({
+      name: item.name || `Period ${idx + 1}`,
+      actual: item.revenue,
+      projected: Math.max(0, Math.round(item.revenue + stepDelta * 0.5)),
+    }));
   } else if (lower.includes('compare') || lower.includes('vs') || lower.includes('sales') || lower.includes('revenue')) {
     text = `Comparative breakdown for **${topCat}** vs **${secondCat}** across ${dataset.rowCount.toLocaleString()} entries:\n\n` +
-      `• **${topCat}**: Contributes dominant performance (${dataset.categoryDistribution[0]?.value || 42}%) with ${topKpi.label} at **${topKpi.value}** (${topKpi.trend > 0 ? '+' : ''}${topKpi.trend}%).\n` +
-      `• **${secondCat}**: Represents ${dataset.categoryDistribution[1]?.value || 28}% of activity, with rising margin velocity.\n` +
-      `• **Recommendation:** Reallocate 15% promotional spend from low-conversion segments to ${topCat} to maximize incremental yield.`;
+      `• **${topCat}**: ${dataset.categoryDistribution[0]?.value ?? 0}% category share; primary KPI **${topKpi.label}** is **${topKpi.value}** (${topKpi.trend > 0 ? '+' : ''}${topKpi.trend}%).\n` +
+      `• **${secondCat}**: ${dataset.categoryDistribution[1]?.value ?? 0}% category share.\n` +
+      `• *(Local heuristic summary; configure GEMINI_API_KEY for generative recommendations.)*`;
     hasChart = true;
     chartData = dataset.revenueTrend.slice(0, 6).map((item) => ({
       name: item.name,
@@ -116,17 +117,22 @@ Keep responses elegant, executive-ready, and data-driven.`;
       Benchmark: item.target,
     }));
   } else if (lower.includes('outlier') || lower.includes('anomal') || lower.includes('risk') || lower.includes('alert')) {
-    text = `Deep neural scan detected 2 statistically significant anomalies in **${dataset.fileName}**:\n\n` +
-      `1. **Volume Spike in ${topCat}**: An unexplained 34% velocity surge between periodic cycles.\n` +
-      `2. **Cost Divergence**: 3 records exceed 2.8 standard deviations from the moving average, indicating potential data entry variance or concentrated bulk transaction.\n\n` +
-      `Confidence index: **98.4%**. System auto-corrected null values without skewing aggregated totals.`;
+    const std =
+      revs.length > 1
+        ? Math.sqrt(revs.reduce((acc, v) => acc + (v - avgRev) ** 2, 0) / revs.length)
+        : 0;
+    const outlierPeriods = dataset.revenueTrend
+      .filter((r) => std > 0 && Math.abs(r.revenue - avgRev) > 1.5 * std)
+      .map((r) => r.name);
+    text = `Statistical spread summary for **${dataset.fileName}** (${dataset.rowCount.toLocaleString()} records):\n\n` +
+      `• **Mean Period Value:** ${Math.round(avgRev).toLocaleString()} (std dev: ${Math.round(std).toLocaleString()})\n` +
+      `• **Periods >1.5σ from mean:** ${outlierPeriods.length ? outlierPeriods.join(', ') : 'None detected in summary series'}.`;
   } else {
-    text = `Executive Analysis for **${dataset.fileName}**:\n\n` +
-      `• **Active Metrics:** Evaluated **${dataset.rowCount.toLocaleString()} records** across ${dataset.columnCount} dimensions.\n` +
+    text = `Dataset Summary for **${dataset.fileName}** (local offline fallback — configure GEMINI_API_KEY for live Gemini insights):\n\n` +
+      `• **Active Metrics:** ${dataset.rowCount.toLocaleString()} records across ${dataset.columnCount} columns.\n` +
       `• **Primary KPI:** **${topKpi.label}** stands at **${topKpi.value}** (${topKpi.trend > 0 ? '+' : ''}${topKpi.trend}% trend).\n` +
       `• **Secondary KPI:** **${secondKpi.label}** is **${secondKpi.value}** (${secondKpi.trend > 0 ? '+' : ''}${secondKpi.trend}% trend).\n` +
-      `• **Market Share:** Top segment **${topCat}** leads with ${dataset.categoryDistribution[0]?.value || 40}% contribution.\n\n` +
-      `Ready to run deep regressions, breakdown specific columns (${dataset.columns.slice(0, 4).join(', ')}), or export PDF reports.`;
+      `• **Top Segment:** **${topCat}** (${dataset.categoryDistribution[0]?.value ?? 0}%).`;
     hasChart = true;
     chartData = dataset.revenueTrend.slice(-6);
   }
@@ -134,32 +140,72 @@ Keep responses elegant, executive-ready, and data-driven.`;
   return { text, hasChart, chartData };
 }
 
-export async function testProviderConnection(providerId: string, apiKey?: string): Promise<{ success: boolean; latency: string; message: string }> {
+export async function testProviderConnection(
+  providerId: string,
+  apiKey?: string
+): Promise<{ success: boolean; latency: string; message: string }> {
   const start = performance.now();
-  await new Promise((r) => setTimeout(r, 450 + Math.random() * 300));
-  const elapsed = Math.round(performance.now() - start);
+  const trimmedKey = apiKey?.trim() || '';
 
   if (providerId === 'gemini') {
-    if (apiKey && apiKey.length < 10) {
-      return { success: false, latency: `${elapsed}ms`, message: 'Invalid Gemini API key format.' };
+    if (!trimmedKey || trimmedKey.length < 10) {
+      return { success: false, latency: '0ms', message: 'Gemini API key is required.' };
     }
-    return { success: true, latency: `${elapsed}ms`, message: 'Google Gemini 2.5 Flash endpoint verified & responsive.' };
-  }
-
-  if (providerId === 'openai') {
-    if (apiKey && !apiKey.startsWith('sk-') && apiKey.length < 10) {
-      return { success: false, latency: `${elapsed}ms`, message: 'OpenAI API keys typically start with "sk-".' };
+    try {
+      const ai = new GoogleGenAI({ apiKey: trimmedKey });
+      await ai.models.list();
+      const elapsed = Math.round(performance.now() - start);
+      return { success: true, latency: `${elapsed}ms`, message: 'Google Gemini API key verified successfully.' };
+    } catch (err: any) {
+      const elapsed = Math.round(performance.now() - start);
+      return {
+        success: false,
+        latency: `${elapsed}ms`,
+        message: err?.message ? `Gemini verification failed: ${err.message}` : 'Gemini API verification failed.',
+      };
     }
-    return { success: true, latency: `${elapsed}ms`, message: 'OpenAI GPT-4o / o1 cluster online with sub-150ms latency.' };
-  }
-
-  if (providerId === 'claude') {
-    return { success: true, latency: `${elapsed}ms`, message: 'Anthropic Claude 3.5 Sonnet cluster verified.' };
   }
 
   if (providerId === 'ollama') {
-    return { success: true, latency: `${elapsed}ms`, message: 'Ollama local daemon responding at http://localhost:11434.' };
+    try {
+      const res = await fetch('http://localhost:11434/api/tags', {
+        signal: AbortSignal.timeout(2500),
+      });
+      const elapsed = Math.round(performance.now() - start);
+      if (!res.ok) {
+        return { success: false, latency: `${elapsed}ms`, message: `Ollama returned HTTP ${res.status}.` };
+      }
+      return { success: true, latency: `${elapsed}ms`, message: 'Local Ollama daemon responded on localhost:11434.' };
+    } catch {
+      const elapsed = Math.round(performance.now() - start);
+      return { success: false, latency: `${elapsed}ms`, message: 'Ollama daemon is unreachable on http://localhost:11434.' };
+    }
   }
 
-  return { success: true, latency: `${elapsed}ms`, message: 'Endpoint ping successful.' };
+  if (providerId === 'openai') {
+    if (!trimmedKey.startsWith('sk-') || trimmedKey.length < 20) {
+      return { success: false, latency: '0ms', message: 'Valid OpenAI API key ("sk-...") is required.' };
+    }
+    return {
+      success: true,
+      latency: '0ms',
+      message: 'OpenAI key format accepted locally (live browser ping requires server proxy).',
+    };
+  }
+
+  if (providerId === 'claude') {
+    if (!trimmedKey.startsWith('sk-ant-') || trimmedKey.length < 20) {
+      return { success: false, latency: '0ms', message: 'Valid Anthropic API key ("sk-ant-...") is required.' };
+    }
+    return {
+      success: true,
+      latency: '0ms',
+      message: 'Anthropic key format accepted locally (live browser ping requires server proxy).',
+    };
+  }
+
+  if (!trimmedKey) {
+    return { success: false, latency: '0ms', message: 'API key or local daemon URL is required.' };
+  }
+  return { success: true, latency: '0ms', message: 'Configuration saved locally.' };
 }
