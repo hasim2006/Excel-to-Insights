@@ -92,3 +92,6 @@ An autonomous enterprise Business Intelligence (BI) and AI analytics engine that
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## AI Mode Note
+When a Gemini API key is configured, insights are generated via the Google Gemini API. Without an API key, the app uses a local deterministic fallback mode for demo exploration.
